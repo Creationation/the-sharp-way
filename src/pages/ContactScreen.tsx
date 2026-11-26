@@ -195,7 +195,7 @@ const ContactScreen = () => {
         </nav>
         <p className="text-muted-foreground text-xs mt-2">{t.contact.copyright}</p>
         <p className="text-muted-foreground/70 text-[11px] mt-1">
-          {lang === "de" ? "Website von" : "Website by"}{" "}
+          {lang === "de" ? "Erstellt mit" : "Created with"}{" "}
           <a
             href="https://creationation.app"
             target="_blank"
