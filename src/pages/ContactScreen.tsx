@@ -200,9 +200,9 @@ const ContactScreen = () => {
             href="https://creationation.app"
             target="_blank"
             rel="noopener nofollow"
-            className="transition-colors duration-300 hover:text-foreground"
+            className="underline underline-offset-2 transition-colors duration-300 hover:text-foreground"
           >
-            Creationation
+            creationation.app
           </a>
         </p>
       </footer>
