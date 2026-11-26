@@ -127,6 +127,22 @@ const Impressum = ({ lang }: { lang: "de" | "en" }) => {
           externer Links. Für den Inhalt der verlinkten Seiten sind ausschließlich deren Betreiber
           verantwortlich.
         </P>
+
+        <H>Webdesign & technische Umsetzung</H>
+        <P>
+          Creationation –{" "}
+          <a href="https://creationation.app" target="_blank" rel="noopener nofollow" className="text-copper underline">
+            creationation.app
+          </a>
+        </P>
+        <P>
+          Creationation hat diese Website ausschließlich im Auftrag von Immotime Immobilienverwertungs GmbH
+          technisch erstellt. Medieninhaber und für sämtliche Inhalte verantwortlich ist allein Immotime
+          Immobilienverwertungs GmbH. Dies gilt insbesondere für Texte, Fotos, Videos, Preise, Angebote,
+          Terminverfügbarkeiten sowie für die Erbringung der angebotenen Leistungen. Creationation ist nicht
+          Vertragspartner der Nutzer:innen dieser Website und übernimmt keine Haftung für die Inhalte, deren
+          Richtigkeit oder für Rechte Dritter an den bereitgestellten Materialien.
+        </P>
       </div>
     );
   }
@@ -175,6 +191,21 @@ const Impressum = ({ lang }: { lang: "de" | "en" }) => {
       <P>
         Despite careful review, we assume no liability for the content of external links. The
         operators of the linked pages are solely responsible for their content.
+      </P>
+      <H>Web design & development</H>
+      <P>
+        Creationation –{" "}
+        <a href="https://creationation.app" target="_blank" rel="noopener nofollow" className="text-copper underline">
+          creationation.app
+        </a>
+      </P>
+      <P>
+        Creationation built this website on behalf of Immotime Immobilienverwertungs GmbH and is responsible
+        for its technical implementation only. Immotime Immobilienverwertungs GmbH is the media owner and is
+        solely responsible for all content, including texts, photos, videos, prices, offers and appointment
+        availability, and for the services offered. Creationation is not a contracting party of this
+        website's users and accepts no liability for the content, its accuracy, or third-party rights in the
+        materials provided.
       </P>
     </div>
   );
