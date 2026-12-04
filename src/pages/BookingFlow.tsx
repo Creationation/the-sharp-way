@@ -9,6 +9,7 @@ import { useBarbers, type Barber } from "@/hooks/useBarbers";
 import { useServices } from "@/hooks/useServices";
 import { toast } from "sonner";
 import PaymentExplanation from "@/components/PaymentExplanation";
+import { barberCanServeServices, eligibleBarbersForServices } from "@/lib/booking-barbers";
 
 type ServiceItem = { id?: string; name: string; price: string; duration: string; category?: "herren" | "damen" | "kinder" };
 
@@ -163,6 +164,18 @@ const BookingFlow = () => {
 
   const [selectedBarber, setSelectedBarber] = useState<Barber | null>(null);
   const [selectedServices, setSelectedServices] = useState<ServiceItem[]>([]);
+  const bookableBarbers = useMemo(
+    () => eligibleBarbersForServices(barbers, selectedServices),
+    [barbers, selectedServices],
+  );
+
+  // Women services are performed exclusively by Cansu, including mixed selections.
+  useEffect(() => {
+    if (bookableBarbers.length === 0) return;
+    if (!selectedBarber || !bookableBarbers.some(barber => barber.id === selectedBarber.id)) {
+      setSelectedBarber(bookableBarbers[0]);
+    }
+  }, [bookableBarbers, selectedBarber]);
 
   // Preselect the service coming from the services list (?service=<id>),
   // otherwise default-select the first service once services load.
@@ -571,6 +584,12 @@ const BookingFlow = () => {
   };
 
   const handleConfirm = async () => {
+    if (!barberCanServeServices(selectedBarber.name, selectedServices)) {
+      toast.error(lang === "de"
+        ? "Damen-Termine sind ausschließlich bei Cansu buchbar."
+        : "Women's appointments can only be booked with Cansu.");
+      return;
+    }
     if (!user) {
       toast.info(lang === "de"
         ? "Bitte melde dich an · deine Auswahl wird gespeichert"
@@ -600,6 +619,7 @@ const BookingFlow = () => {
       const payload = {
         bookingData: {
           barberName: selectedBarber.name,
+          serviceIds: selectedServices.map(service => service.id).filter(Boolean),
           serviceName: serviceNames,
           servicePrice: servicePrices,
           serviceDuration: serviceDurations,
@@ -714,7 +734,7 @@ const BookingFlow = () => {
       <div className="px-5 mb-5">
         <h3 className="font-heading text-sm text-muted-foreground mb-3 tracking-widest">{t.booking.selectBarber}</h3>
         <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
-          {barbers.map(b => {
+          {bookableBarbers.map(b => {
             const isSelected = selectedBarber.id === b.id;
             return (
               <button

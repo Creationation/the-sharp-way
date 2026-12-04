@@ -25,6 +25,25 @@ serve(async (req) => {
 
     const { bookingData } = await req.json();
 
+    const serviceIds = Array.isArray(bookingData?.serviceIds)
+      ? bookingData.serviceIds.filter((id: unknown): id is string => typeof id === "string")
+      : [];
+    if (serviceIds.length === 0) throw new Error("Services missing");
+
+    const { data: selectedServices, error: servicesError } = await supabaseClient
+      .from("services")
+      .select("id, category, active")
+      .in("id", serviceIds);
+    if (servicesError || !selectedServices || selectedServices.length !== serviceIds.length || selectedServices.some(service => !service.active)) {
+      throw new Error("Invalid services");
+    }
+
+    const hasWomenService = selectedServices.some(service => service.category === "damen");
+    const barberName = String(bookingData.barberName || "").trim();
+    if (hasWomenService && barberName.toLocaleLowerCase("de") !== "cansu") {
+      throw new Error("Damen-Termine sind ausschließlich bei Cansu buchbar");
+    }
+
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY not set");
 
