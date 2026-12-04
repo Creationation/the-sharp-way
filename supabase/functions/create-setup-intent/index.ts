@@ -39,9 +39,17 @@ serve(async (req) => {
     }
 
     const hasWomenService = selectedServices.some(service => service.category === "damen");
+    const hasOtherService = selectedServices.some(service => service.category !== "damen");
     const barberName = String(bookingData.barberName || "").trim();
-    if (hasWomenService && barberName.toLocaleLowerCase("de") !== "cansu") {
+    const isCansu = barberName.toLocaleLowerCase("de") === "cansu";
+    if (hasWomenService && hasOtherService) {
+      throw new Error("Damen- und andere Leistungen müssen separat gebucht werden");
+    }
+    if (hasWomenService && !isCansu) {
       throw new Error("Damen-Termine sind ausschließlich bei Cansu buchbar");
+    }
+    if (!hasWomenService && isCansu) {
+      throw new Error("Cansu ist ausschließlich für Damen-Termine verfügbar");
     }
 
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");

@@ -9,7 +9,7 @@ import { useBarbers, type Barber } from "@/hooks/useBarbers";
 import { useServices } from "@/hooks/useServices";
 import { toast } from "sonner";
 import PaymentExplanation from "@/components/PaymentExplanation";
-import { barberCanServeServices, eligibleBarbersForServices } from "@/lib/booking-barbers";
+import { barberCanServeServices, eligibleBarbersForServices, hasMixedServiceGroups, hasWomenService } from "@/lib/booking-barbers";
 
 type ServiceItem = { id?: string; name: string; price: string; duration: string; category?: "herren" | "damen" | "kinder" };
 
@@ -169,7 +169,7 @@ const BookingFlow = () => {
     [barbers, selectedServices],
   );
 
-  // Women services are performed exclusively by Cansu, including mixed selections.
+  // Cansu serves women only; every other service is assigned to the male barbers.
   useEffect(() => {
     if (bookableBarbers.length === 0) return;
     if (!selectedBarber || !bookableBarbers.some(barber => barber.id === selectedBarber.id)) {
@@ -410,10 +410,18 @@ const BookingFlow = () => {
   }, [confirmed, lang]);
 
   const toggleService = (s: ServiceItem) => {
+    const exists = selectedServices.some(service => service.name === s.name);
+    if (!exists && hasMixedServiceGroups([...selectedServices, s])) {
+      toast.info(lang === "de"
+        ? "Damen- und andere Leistungen werden separat gebucht · Auswahl gewechselt."
+        : "Women's and other services are booked separately · selection switched.");
+      setSelectedServices([s]);
+      return;
+    }
     setSelectedServices(prev => {
-      const exists = prev.some(p => p.name === s.name);
-      if (exists && prev.length === 1) return prev; // keep at least one
-      return exists ? prev.filter(p => p.name !== s.name) : [...prev, s];
+      const selected = prev.some(p => p.name === s.name);
+      if (selected && prev.length === 1) return prev; // keep at least one
+      return selected ? prev.filter(p => p.name !== s.name) : [...prev, s];
     });
   };
 
@@ -585,9 +593,17 @@ const BookingFlow = () => {
 
   const handleConfirm = async () => {
     if (!barberCanServeServices(selectedBarber.name, selectedServices)) {
-      toast.error(lang === "de"
-        ? "Damen-Termine sind ausschließlich bei Cansu buchbar."
-        : "Women's appointments can only be booked with Cansu.");
+      toast.error(hasMixedServiceGroups(selectedServices)
+        ? (lang === "de"
+          ? "Damen- und andere Leistungen müssen separat gebucht werden."
+          : "Women's and other services must be booked separately.")
+        : hasWomenService(selectedServices)
+          ? (lang === "de"
+            ? "Damen-Termine sind ausschließlich bei Cansu buchbar."
+            : "Women's appointments can only be booked with Cansu.")
+          : (lang === "de"
+            ? "Cansu ist ausschließlich für Damen-Termine verfügbar."
+            : "Cansu is available exclusively for women's appointments."));
       return;
     }
     if (!user) {
@@ -734,6 +750,13 @@ const BookingFlow = () => {
       <div className="px-5 mb-5">
         <h3 className="font-heading text-sm text-muted-foreground mb-3 tracking-widest">{t.booking.selectBarber}</h3>
         <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
+          {bookableBarbers.length === 0 && (
+            <p className="text-muted-foreground text-xs py-3">
+              {lang === "de"
+                ? "Damen- und andere Leistungen bitte separat buchen."
+                : "Please book women's and other services separately."}
+            </p>
+          )}
           {bookableBarbers.map(b => {
             const isSelected = selectedBarber.id === b.id;
             return (
