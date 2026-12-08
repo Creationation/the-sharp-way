@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": { "namespace": "web", "site": "https://sitdownvienna.app" }
+  },
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "at.sitdown.agenda",
+      "sha256_cert_fingerprints": ["0C:79:C6:58:F8:3F:AA:9A:7A:46:3A:05:5F:4B:0D:46:12:E5:47:86:BE:3A:F6:3F:51:1E:4D:4E:28:38:92:30"]
+    }
+  }
+]

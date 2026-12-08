@@ -217,6 +217,37 @@ export type Database = {
         }
         Relationships: []
       }
+      booking_activity: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_is_client: boolean
+          booking_id: string
+          changes: Json | null
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_is_client?: boolean
+          booking_id: string
+          changes?: Json | null
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_is_client?: boolean
+          booking_id?: string
+          changes?: Json | null
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       bookings: {
         Row: {
           attendance_status: string | null
