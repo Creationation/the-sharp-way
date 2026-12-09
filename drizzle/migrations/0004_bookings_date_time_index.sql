@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS bookings_date_time_idx ON public.bookings (booking_date, booking_time);

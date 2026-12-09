@@ -29,6 +29,13 @@
       "when": 1796744601835,
       "tag": "0003_booking_activity_realtime_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796818700150,
+      "tag": "0004_bookings_date_time_index",
+      "breakpoints": true
     }
   ]
 }
