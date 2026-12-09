@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
+import { unavailableStarts } from "@/lib/slot-availability";
 import { supabase } from "@/integrations/supabase/client";
 
 export type NextAvailability =
@@ -81,16 +82,17 @@ export function useNextAvailability(barbers: { id: string; name: string }[]) {
           const avail = (availRes.data ?? []).find(a => a.barber_name === b.name && a.date === dateStr);
           if (avail?.day_off) continue;
 
-          const taken = new Set<string>([
-            ...(avail?.blocked_slots ?? []),
-            ...(bookingsRes.data ?? [])
-              .filter(x => x.barber_name === b.name && x.booking_date === dateStr)
-              .map(x => String(x.booking_time).slice(0, 5)),
-          ]);
-
           const slots = buildSlots(String(h.start_time).slice(0, 5), String(h.end_time).slice(0, 5));
+          const unavailable = new Set(unavailableStarts({
+            slots,
+            rows: (bookingsRes.data ?? []).filter(x => x.barber_name === b.name && x.booking_date === dateStr),
+            blocked: avail?.blocked_slots ?? [],
+            hourCap: b.name.toLowerCase().includes("cansu") ? 1 : 2,
+            durationMin: 30,
+            workEnd: String(h.end_time).slice(0, 5),
+          }));
           const free = slots.find(s => {
-            if (taken.has(s)) return false;
+            if (unavailable.has(s)) return false;
             if (i === 0) {
               const [sh, sm] = s.split(":").map(Number);
               if (sh * 60 + sm <= nowMinutes) return false;

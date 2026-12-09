@@ -1,3 +1,4 @@
+import { unavailableStarts } from "@/lib/slot-availability";
 import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from "react";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { ArrowLeft, Star, Check, CalendarDays, X } from "lucide-react";
@@ -531,7 +532,7 @@ const BookingFlow = () => {
 
   useEffect(() => {
     if (selectedBarber) fetchAvailability();
-  }, [selectedBarber?.name, selectedDayIdx]);
+  }, [selectedBarber?.name, selectedDayIdx, totalDuration]);
 
   const fetchAvailability = async () => {
     setLoadingSlots(true);
@@ -561,16 +562,18 @@ const BookingFlow = () => {
         .limit(1),
     ]);
 
-    const rawBooked = (bookingsRes.data ?? []).map((r: { booking_time: string }) => r.booking_time.substring(0, 5));
+    const blocked = availRes.data?.blocked_slots ?? [];
     // Hourly capacity: Cansu (women) 1 per hour, everyone else 2 per hour
     const hourCap = selectedBarber.name.toLowerCase().includes("cansu") ? 1 : 2;
-    const perHour: Record<string, number> = {};
-    rawBooked.forEach(t => { const h = t.substring(0, 2); perHour[h] = (perHour[h] || 0) + 1; });
-    const bookedTimes = [...rawBooked];
-    Object.entries(perHour).forEach(([h, n]) => {
-      if (n >= hourCap) bookedTimes.push(`${h}:00`, `${h}:30`);
+    const hours0 = hoursRes.data;
+    const bookedTimes = unavailableStarts({
+      slots: allTimeSlots,
+      rows: (bookingsRes.data ?? []) as { booking_time: string; is_start: boolean }[],
+      blocked,
+      hourCap,
+      durationMin: totalDuration,
+      workEnd: hours0 && hours0.active ? String(hours0.end_time).slice(0, 5) : null,
     });
-    const blocked = availRes.data?.blocked_slots ?? [];
     const isAbsent = (absencesRes.data ?? []).length > 0;
     const hours = hoursRes.data;
     const inactiveDay = hours ? !hours.active : false;

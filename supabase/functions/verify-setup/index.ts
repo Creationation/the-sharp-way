@@ -63,6 +63,9 @@ serve(async (req) => {
 
     if (insertErr) {
       console.error("[verify-setup] Insert error:", insertErr);
+      if (String(insertErr.message || "").includes("SLOT_TAKEN")) {
+        throw new Error("This time is no longer available. Please choose another time.");
+      }
       throw new Error("Failed to save booking");
     }
 

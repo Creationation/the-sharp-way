@@ -909,6 +909,7 @@ export type Database = {
           barber_name: string
           booking_date: string
           booking_time: string
+          is_start: boolean
         }[]
       }
       has_role: {
