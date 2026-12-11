@@ -72,7 +72,7 @@ type SlotState = "available" | "booked" | "blocked";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
-  const { isAdmin, loading: authLoading, adminChecked } = useAuth();
+  const { isAdmin, isMasterAdmin, loading: authLoading, adminChecked } = useAuth();
 
   const { lang } = useLanguage();
   const t = translations[lang];
@@ -101,6 +101,10 @@ const AdminDashboard = () => {
     { id: "stripe",        label: "Stripe",                                         Icon: CreditCard },
     { id: "admins",        label: lang === "de" ? "Admins" : "Admins",              Icon: Shield    },
   ];
+  // Level 2 admins only manage appointments; everything else is for master admins.
+  const STAFF_TABS: TabId[] = ["manual", "bookings", "schedule", "availability"];
+  const visibleTabs = isMasterAdmin ? ADMIN_TABS : ADMIN_TABS.filter(x => STAFF_TABS.includes(x.id));
+  const masterOnlyTab = !isMasterAdmin && !STAFF_TABS.includes(tab);
 
   // — Bookings tab state —
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -409,7 +413,7 @@ const AdminDashboard = () => {
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 top-11 w-52 bg-[#111] border border-border rounded-2xl shadow-2xl z-50 py-2 max-h-[70vh] overflow-y-auto overscroll-contain">
-                {ADMIN_TABS.map(item => (
+                {visibleTabs.map(item => (
                   <button
                     key={item.id}
                     onClick={() => { setTab(item.id); setMenuOpen(false); }}
@@ -690,12 +694,14 @@ const AdminDashboard = () => {
                             <CheckCircle size={12} /> {t.admin.confirm}
                           </button>
                         )}
+                        {isMasterAdmin && (
                         <button
                           onClick={() => deleteBooking(b.id)}
                           className="flex items-center gap-1 text-xs text-muted-foreground bg-surface px-3 py-1.5 rounded-full"
                         >
                           <Trash2 size={12} /> {t.admin.delete}
                         </button>
+                        )}
                       </div>
 
                       {/* ── Attendance — visible for past confirmed bookings ── */}
@@ -854,6 +860,7 @@ const AdminDashboard = () => {
         </div>
       )}
 
+      {!masterOnlyTab && (<>
       {/* ═══════════════════ USERS TAB ═══════════════════ */}
       {tab === "users" && <UsersTab t={t.admin.usersTab} />}
 
@@ -893,6 +900,7 @@ const AdminDashboard = () => {
       {tab === "manual" && <ManualTab />}
 
       {tab === "shophours" && <ShopHoursTab />}
+      </>)}
 
       <AdminBookingCreateSheet
         open={createBookingOpen}

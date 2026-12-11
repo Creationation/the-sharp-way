@@ -55,6 +55,8 @@ const AdminBookingCreateSheet = ({
   const dateLocale = lang === "de" ? deLocale : enUS;
   const { toast } = useToast();
   const { barbers } = useBarbers();
+  const { staffBarberId } = useAuth();
+  const ownBarberName = barbers.find((b) => b.id === staffBarberId)?.name;
   const { services } = useServices();
 
   const [mode, setMode] = useState<"existing" | "walkin">("walkin");
@@ -82,7 +84,7 @@ const AdminBookingCreateSheet = ({
 
   useEffect(() => {
     if (!open) return;
-    setBarberName(defaultBarberName || barbers[0]?.name || "");
+    setBarberName(defaultBarberName || ownBarberName || barbers[0]?.name || "");
     setServiceId("");
     setDate(defaultDate || new Date());
     setTime(defaultTime || "10:00");
@@ -98,7 +100,7 @@ const AdminBookingCreateSheet = ({
     setSearch("");
     setResults([]);
     setSelectedProfile(null);
-  }, [open, defaultBarberName, defaultDate, defaultTime, barbers]);
+  }, [open, defaultBarberName, defaultDate, defaultTime, barbers, ownBarberName]);
 
   useEffect(() => {
     if (mode !== "existing" || search.trim().length < 2) {

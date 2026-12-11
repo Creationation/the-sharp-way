@@ -7,6 +7,8 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   isAdmin: boolean;
+  isMasterAdmin: boolean;
+  staffBarberId: string | null;
   adminChecked: boolean;
   signOut: () => Promise<void>;
 }
@@ -16,6 +18,8 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   loading: true,
   isAdmin: false,
+  isMasterAdmin: false,
+  staffBarberId: null,
   adminChecked: false,
   signOut: async () => {},
 });
@@ -25,6 +29,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isMasterAdmin, setIsMasterAdmin] = useState(false);
+  const [staffBarberId, setStaffBarberId] = useState<string | null>(null);
   const [adminChecked, setAdminChecked] = useState(false);
 
   const applySession = useCallback((nextSession: Session | null) => {
@@ -32,6 +38,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(nextSession?.user ?? null);
     if (!nextSession?.user) {
       setIsAdmin(false);
+      setIsMasterAdmin(false);
+      setStaffBarberId(null);
       setAdminChecked(true);
     }
   }, []);
@@ -49,10 +57,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .limit(1);
       const { data, error } = (await Promise.race([roleQuery, timeout])) as { data: { id: string }[] | null; error: unknown };
       if (error) console.error("[useAuth] admin role check error", error);
-      setIsAdmin(Array.isArray(data) && data.length > 0);
+      const admin = Array.isArray(data) && data.length > 0;
+      if (admin) {
+        const { data: lvl } = await supabase
+          .from("admin_levels")
+          .select("level, barber_id")
+          .eq("user_id", userId)
+          .maybeSingle();
+        setIsMasterAdmin(lvl?.level === "master");
+        setStaffBarberId(lvl?.barber_id ?? null);
+      } else {
+        setIsMasterAdmin(false);
+        setStaffBarberId(null);
+      }
+      setIsAdmin(admin);
     } catch (err) {
       console.error("[useAuth] checkAdmin failed", err);
       setIsAdmin(false);
+      setIsMasterAdmin(false);
     } finally {
       setAdminChecked(true);
     }
@@ -154,7 +176,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, isAdmin, adminChecked, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, isAdmin, isMasterAdmin, staffBarberId, adminChecked, signOut }}>
       {children}
     </AuthContext.Provider>
   );

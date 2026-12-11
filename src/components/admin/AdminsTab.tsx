@@ -6,12 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/hooks/useAuth";
+import { useBarbers } from "@/hooks/useBarbers";
 
 interface AdminRow {
   id: string;
   user_id: string;
   full_name: string | null;
   email: string | null;
+  level: "master" | "staff";
+  barber_id: string | null;
 }
 
 interface ProfileRow {
@@ -36,6 +39,11 @@ const STR = {
     self: "You",
     noResults: "No users found",
     noAdmins: "No admins yet",
+    master: "Master admin",
+    staff: "Admin level 2",
+    noBarber: "No barber",
+    levelHint: "Level 2: appointments only. Master: everything.",
+    saved: "Saved",
   },
   de: {
     title: "Admins",
@@ -52,6 +60,11 @@ const STR = {
     self: "Du",
     noResults: "Keine Benutzer gefunden",
     noAdmins: "Noch keine Admins",
+    master: "Master-Admin",
+    staff: "Admin Level 2",
+    noBarber: "Kein Barbier",
+    levelHint: "Level 2: nur Termine. Master: alles.",
+    saved: "Gespeichert",
   },
 };
 
@@ -59,6 +72,7 @@ const AdminsTab = () => {
   const { lang } = useLanguage();
   const { user } = useAuth();
   const s = STR[lang];
+  const { barbers } = useBarbers();
 
   const [admins, setAdmins] = useState<AdminRow[]>([]);
   const [search, setSearch] = useState("");
@@ -86,11 +100,18 @@ const AdminsTab = () => {
         .in("user_id", ids);
       (profs as ProfileRow[] | null)?.forEach(p => profilesMap.set(p.user_id, p));
     }
+    const levelMap = new Map<string, { level: string; barber_id: string | null }>();
+    if (ids.length) {
+      const { data: lv } = await supabase.from("admin_levels").select("user_id, level, barber_id").in("user_id", ids);
+      lv?.forEach(l => levelMap.set(l.user_id, l));
+    }
     const merged: AdminRow[] = (roleRows || []).map(r => ({
       id: r.id,
       user_id: r.user_id,
       full_name: profilesMap.get(r.user_id)?.full_name ?? null,
       email: profilesMap.get(r.user_id)?.email ?? null,
+      level: levelMap.get(r.user_id)?.level === "master" ? "master" : "staff",
+      barber_id: levelMap.get(r.user_id)?.barber_id ?? null,
     }));
     setAdmins(merged);
     setLoading(false);
@@ -120,9 +141,21 @@ const AdminsTab = () => {
       .insert({ user_id: userId, role: "admin" });
     setBusyId(null);
     if (error) { toast.error(s.actionFail); return; }
+    await supabase.from("admin_levels").upsert({ user_id: userId, level: "staff" });
     toast.success(s.promoted);
     setSearch("");
     setResults([]);
+    loadAdmins();
+  };
+
+  const saveLevel = async (a: AdminRow, patch: Partial<Pick<AdminRow, "level" | "barber_id">>) => {
+    setBusyId(a.id);
+    const { error } = await supabase.from("admin_levels").upsert({
+      user_id: a.user_id, level: patch.level ?? a.level, barber_id: patch.barber_id !== undefined ? patch.barber_id : a.barber_id,
+    });
+    setBusyId(null);
+    if (error) { toast.error(s.actionFail); return; }
+    toast.success(s.saved);
     loadAdmins();
   };
 
@@ -145,6 +178,7 @@ const AdminsTab = () => {
 
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground uppercase tracking-wide">{s.current}</p>
+        <p className="text-xs text-muted-foreground">{s.levelHint}</p>
         {loading && <div className="text-muted-foreground text-sm">...</div>}
         {!loading && admins.length === 0 && (
           <div className="text-muted-foreground text-sm">{s.noAdmins}</div>
@@ -162,6 +196,26 @@ const AdminsTab = () => {
                 )}
               </div>
               {a.email && <div className="text-xs text-muted-foreground truncate">{a.email}</div>}
+              <div className="flex gap-2 mt-2">
+                <select
+                  value={a.level}
+                  disabled={busyId === a.id || user?.id === a.user_id}
+                  onChange={e => saveLevel(a, { level: e.target.value as AdminRow["level"] })}
+                  className="flex-1 min-w-0 bg-surface border border-border rounded-full px-2 py-1 text-xs"
+                >
+                  <option value="master">{s.master}</option>
+                  <option value="staff">{s.staff}</option>
+                </select>
+                <select
+                  value={a.barber_id ?? ""}
+                  disabled={busyId === a.id}
+                  onChange={e => saveLevel(a, { barber_id: e.target.value || null })}
+                  className="flex-1 min-w-0 bg-surface border border-border rounded-full px-2 py-1 text-xs"
+                >
+                  <option value="">{s.noBarber}</option>
+                  {barbers.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
             </div>
             {user?.id !== a.user_id && (
               <Button

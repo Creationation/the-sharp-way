@@ -45,9 +45,8 @@ export async function requireAdmin(req: Request): Promise<
   }
 
   const userId = data.user.id;
-  const { data: roleCheck } = await supabase.rpc("has_role", {
+  const { data: roleCheck } = await supabase.rpc("is_master_admin", {
     _user_id: userId,
-    _role: "admin",
   });
 
   if (!roleCheck) {

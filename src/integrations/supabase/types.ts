@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_levels: {
+        Row: {
+          barber_id: string | null
+          created_at: string
+          level: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          barber_id?: string | null
+          created_at?: string
+          level?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          barber_id?: string | null
+          created_at?: string
+          level?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_levels_barber_id_fkey"
+            columns: ["barber_id"]
+            isOneToOne: false
+            referencedRelation: "barbers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       barber_absences: {
         Row: {
           barber_id: string
@@ -919,6 +952,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_master_admin: { Args: { _user_id: string }; Returns: boolean }
       service_extend_series: {
         Args: { _dates: string[]; _series_id: string }
         Returns: number

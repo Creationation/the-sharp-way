@@ -43,6 +43,13 @@
       "when": 1796818816945,
       "tag": "0005_full_duration_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796978269730,
+      "tag": "0006_admin_levels",
+      "breakpoints": true
     }
   ]
 }

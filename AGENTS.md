@@ -1,4 +1,4 @@
 # Architecture
 - Admin recurring appointments store an RFC 5545 RRULE string on each booking of a series (series UUID) and are materialized as ordinary bookings up to a 1-year horizon by an admin-only atomic RPC, topped up daily by a scheduled edge function (and on admin dashboard load); public booking reads taken slots via a SECURITY DEFINER RPC because RLS hides other users' bookings; calendar, reminder and capacity flows must see each occurrence.
 - Admin start/end times are converted to the existing service_duration in minutes; public booking slot rules stay unchanged.
-- Use the shared recurrence controls and rrule date generator for both admin appointment forms.
+- Use the shared recurrence controls and rrule date generator for both admin appointment forms.- Admin levels live in `admin_levels` (master|staff + barber_id); master-only data is enforced in RLS/edge functions via `is_master_admin()`, while `has_role(admin)` stays the gate for appointment work. Why: level 2 admins must be blocked server-side, not only hidden in UI.
