@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendGmail } from "../_shared/gmail-sender.ts";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { customerRecipient, loadStaff } from "../_shared/customer-recipient.ts";
+import { isClosedFor, loadClosures } from "../_shared/closures.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -201,9 +202,13 @@ serve(async (req) => {
   }
 
   const staff = await loadStaff(supabase);
+  // Bookings on a day the salon or the barber is closed are on hold: no reminder.
+  const horizon = new Date(now.getTime() + 3 * 24 * 3600 * 1000).toISOString().split("T")[0];
+  const closures = await loadClosures(supabase, todayStr, horizon);
 
   for (const booking of bookings as Booking[]) {
     if (booking.reminder_sent_24h) continue;
+    if (isClosedFor(booking.barber_name, booking.booking_date, closures)) continue;
     const profile = profilesById[booking.user_id];
     // Customers only: never a barber, staff, admin or salon address
     const email = customerRecipient(profile?.email, booking.user_id, staff);

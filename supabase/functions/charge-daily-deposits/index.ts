@@ -3,6 +3,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { chargeWindow, isDueForDeposit } from "../_shared/vienna-time.ts";
+import { isClosedFor, loadClosures } from "../_shared/closures.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,7 +42,7 @@ serve(async (req) => {
 
     const { data: candidates, error: fetchErr } = await sb
       .from("bookings")
-      .select("id, booking_date, booking_time, stripe_customer_id, stripe_payment_method_id")
+      .select("id, barber_name, booking_date, booking_time, stripe_customer_id, stripe_payment_method_id")
       .gte("booking_date", window.from.slice(0, 10))
       .lte("booking_date", window.to.slice(0, 10))
       .eq("status", "confirmed")
@@ -51,15 +52,21 @@ serve(async (req) => {
 
     if (fetchErr) throw fetchErr;
 
-    const due = (candidates || []).filter((b) =>
+    // Bookings on a day the salon or the barber is closed are on hold: never charged.
+    const closures = await loadClosures(sb, window.from.slice(0, 10), window.to.slice(0, 10));
+    const inWindow = (candidates || []).filter((b) =>
       isDueForDeposit(b.booking_date, b.booking_time, window)
     );
+    const due = inWindow.filter((b) => !isClosedFor(b.barber_name, b.booking_date, closures));
+    const onHold = inWindow.filter((b) => isClosedFor(b.barber_name, b.booking_date, closures));
+    if (onHold.length) console.log(`[charge-deposits] On hold (closed day): ${onHold.map((b) => b.id).join(", ")}`);
 
     if (dryRun) {
       return json({
         dry_run: true,
         window,
         would_charge: due.map((b) => ({ id: b.id, date: b.booking_date, time: b.booking_time })),
+        on_hold_closed_day: onHold.map((b) => ({ id: b.id, date: b.booking_date, time: b.booking_time })),
       });
     }
 

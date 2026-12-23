@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { hoursUntilAppointment } from "../_shared/vienna-time.ts";
+import { isClosedFor, loadClosures } from "../_shared/closures.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -68,6 +69,16 @@ serve(async (req) => {
     const now = new Date();
     const hoursUntil = hoursUntilAppointment(booking.booking_date, booking.booking_time || "10:00", now);
 
+    // A cancellation by the salon, or of a booking on a day the salon or the barber
+    // is closed, never costs the customer the 5 €.
+    const salonCancel = isAdmin && booking.user_id !== user.id;
+    const closedDay = isClosedFor(
+      booking.barber_name,
+      booking.booking_date,
+      await loadClosures(sb, booking.booking_date, booking.booking_date),
+    );
+    const noFee = salonCancel || closedDay;
+
     let charged = false;
     let alreadyCharged = false;
     let failedStatus: string | null = null;
@@ -75,7 +86,7 @@ serve(async (req) => {
     if (booking.payment_status === "charged") {
       // Deposit already taken (at booking or by the hourly job): never charge again.
       alreadyCharged = true;
-    } else if (hoursUntil < 24) {
+    } else if (hoursUntil < 24 && !noFee) {
       // Less than 24h: 5€ deposit is non-refundable. Charge now, once.
       if (booking.stripe_customer_id && booking.stripe_payment_method_id && booking.payment_status === "verified") {
         // Claim first: only one place can take a booking out of "verified".
@@ -123,7 +134,7 @@ serve(async (req) => {
         }
       }
     } else {
-      // More than 24h: detach payment method, no charge
+      // More than 24h, or cancelled by the salon / on a closed day: detach payment method, no charge
       if (booking.stripe_payment_method_id) {
         try {
           await stripe.paymentMethods.detach(booking.stripe_payment_method_id);
@@ -133,7 +144,7 @@ serve(async (req) => {
       }
     }
 
-    const newPaymentStatus = (charged || alreadyCharged) ? "charged" : hoursUntil >= 24 ? "released" : (failedStatus ?? booking.payment_status);
+    const newPaymentStatus = (charged || alreadyCharged) ? "charged" : (hoursUntil >= 24 || noFee) ? "released" : (failedStatus ?? booking.payment_status);
     const depositRetained = charged || alreadyCharged;
 
     await sb.from("bookings")

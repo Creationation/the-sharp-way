@@ -532,7 +532,7 @@ const BookingFlow = () => {
 
   useEffect(() => {
     if (selectedBarber) fetchAvailability();
-  }, [selectedBarber?.name, selectedDayIdx, totalDuration]);
+  }, [selectedBarber?.name, selectedDayIdx, selectedDate ? toDateStr(selectedDate) : "", totalDuration]);
 
   const fetchAvailability = async () => {
     setLoadingSlots(true);
