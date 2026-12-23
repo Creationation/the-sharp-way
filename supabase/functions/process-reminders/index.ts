@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendGmail } from "../_shared/gmail-sender.ts";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -117,7 +118,7 @@ function buildReminderEmail(
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  // Allow either service-role (cron) or an authenticated admin user
+  // Allow either the scheduled job (managed cron secret) or an authenticated admin user
   const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
   const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -125,7 +126,7 @@ serve(async (req) => {
   const token = authHeader.replace("Bearer ", "");
 
   let authorized = false;
-  if (token && token === SERVICE_ROLE_KEY) {
+  if (authenticateCronRequest(req) === null) {
     authorized = true;
   } else if (token) {
     try {
