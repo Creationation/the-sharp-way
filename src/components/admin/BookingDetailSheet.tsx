@@ -391,7 +391,12 @@ const BookingDetailSheet = ({ booking, barbers, open, onOpenChange, onChanged }:
               [lang === "de" ? "Preis" : "Price", booking.service_price],
               [t.duration, booking.service_duration],
               [lang === "de" ? "Status" : "Status", booking.status],
-              [lang === "de" ? "Zahlung" : "Payment", booking.payment_status],
+              [
+                lang === "de" ? "Zahlung" : "Payment",
+                booking.payment_status === "charged"
+                  ? (lang === "de" ? "5 € bezahlt, vor Ort abziehen" : "€5 paid, deduct at salon")
+                  : booking.payment_status,
+              ],
               [
                 lang === "de" ? "Gebucht am" : "Booked on",
                 booking.created_at ? format(parseISO(booking.created_at), "dd.MM.yyyy · HH:mm", { locale: dateLocale }) : null,

@@ -65,8 +65,8 @@ function buildReminderEmail(
     },
   };
 
-  const policyDE = "Die 5 € Kaution wird 24 Std. vor deinem Termin automatisch abgebucht (oder sofort bei Buchung weniger als 24 Std. vorher). Bei kurzfristiger Stornierung oder Nichterscheinen wird sie einbehalten.";
-  const policyEN = "The €5 deposit is charged automatically 24h before your appointment (or immediately if booked less than 24h before). In case of late cancellation or no-show, it is retained.";
+  const policyDE = "Die 5 € Kaution wird 24 Std. vor deinem Termin automatisch abgebucht (oder sofort bei Buchung weniger als 24 Std. vorher). Bei kurzfristiger Stornierung oder Nichterscheinen wird sie einbehalten. Die 5 € werden vor Ort vom Preis abgezogen.";
+  const policyEN = "The €5 deposit is charged automatically 24h before your appointment (or immediately if booked less than 24h before). In case of late cancellation or no-show, it is retained. The €5 is deducted from the price at the salon.";
 
   const L = isDE
     ? {

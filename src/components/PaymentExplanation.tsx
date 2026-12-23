@@ -7,8 +7,8 @@ export default function PaymentExplanation() {
 
   const title = isDE ? "Warum benötigen wir Ihre Kartendaten?" : "Why do we need your card details?";
   const intro = isDE
-    ? "Wir verifizieren Ihre Karte, um Ihren Termin zu sichern. Die 5 € Kaution wird vor dem Termin abgebucht."
-    : "We verify your card to secure your appointment. The €5 deposit is charged before the appointment.";
+    ? "Wir verifizieren Ihre Karte, um Ihren Termin zu sichern. Die 5 € Kaution wird vor dem Termin abgebucht. Die 5 € werden vor Ort vom Preis abgezogen."
+    : "We verify your card to secure your appointment. The €5 deposit is charged before the appointment. The €5 is deducted from the price at the salon.";
   const howItWorks = isDE ? "So funktioniert es:" : "How it works:";
   const items = isDE
     ? [

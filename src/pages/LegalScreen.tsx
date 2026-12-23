@@ -388,6 +388,7 @@ const AGB = ({ lang }: { lang: "de" | "en" }) => {
           Termin automatisch abgebucht (bei Buchung weniger als 24 Stunden vor dem Termin sofort).
           Stornierungen sind bis 24 Stunden vor dem Termin kostenlos möglich. Bei Stornierung
           weniger als 24 Stunden vor dem Termin oder bei Nichterscheinen wird die Kaution einbehalten.
+          Die 5 € werden vor Ort vom Preis abgezogen.
         </P>
 
         <H>4. Preise & Zahlung</H>
@@ -444,7 +445,7 @@ const AGB = ({ lang }: { lang: "de" | "en" }) => {
         agreed upon online booking. This is charged automatically 24 hours before the appointment
         (or immediately if booked less than 24 hours before). Cancellations are free up to 24 hours
         before the appointment. For cancellations less than 24 hours before the appointment or
-        no-shows, the deposit is retained.
+        no-shows, the deposit is retained. The €5 is deducted from the price at the salon.
       </P>
       <H>4. Prices & payment</H>
       <P>
