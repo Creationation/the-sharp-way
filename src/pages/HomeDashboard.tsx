@@ -14,7 +14,7 @@ import heroBg from "@/assets/hero-bg.jpg";
 
 const quickServices = [
   { name: "Haarschnitt", price: "€20", icon: "✂️" },
-  { name: "Maschinenschnitt", price: "€15", icon: "⚡" },
+  { name: "Maschinenschnitt", price: "€18", icon: "⚡" },
   { name: "Moderne Bartrasur", price: "€15", icon: "🪒" },
   { name: "Komplett Service", price: "€38", icon: "⭐" },
 ];
