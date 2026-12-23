@@ -12,9 +12,10 @@ import { customerRecipient, loadStaff } from "../_shared/customer-recipient.ts";
 import { buildNotice, CATCHUP_REPLY_TO, chargeDecision } from "../_shared/deposit-catchup.ts";
 
 const DEPOSIT_AMOUNT_CENTS = 500;
+const CORRECTION_BOOKING_ID = "2160f57d-f018-4208-a08a-02cc8802f79f";
 
 const Body = z.object({
-  action: z.enum(["send_notices", "charge"]),
+  action: z.enum(["send_notices", "send_correction", "charge"]),
   dry_run: z.boolean().optional(),
 });
 
@@ -75,11 +76,82 @@ Deno.serve(async (req) => {
     const ids = (rows ?? []).map((r) => r.booking_id);
     const { data: bookings, error: bErr } = await sb
       .from("bookings")
-      .select("id, user_id, booking_date, booking_time, status, payment_status, stripe_customer_id, stripe_payment_method_id")
+      .select("id, user_id, booking_date, booking_time, status, attendance_status, payment_status, stripe_customer_id, stripe_payment_method_id")
       .in("id", ids);
     if (bErr) throw bErr;
     const bookingById = new Map((bookings ?? []).map((b) => [b.id, b]));
     const results: Record<string, unknown>[] = [];
+
+    if (action === "send_correction") {
+      const row = (rows ?? []).find((r) => r.booking_id === CORRECTION_BOOKING_ID);
+      const booking = bookingById.get(CORRECTION_BOOKING_ID);
+      if (!row || !booking) return json({ error: "Correction booking not found" }, 404);
+      if (
+        row.template !== "no_show" || row.notice_status !== "sent" || !row.excluded ||
+        row.charge_status !== "skipped" || booking.attendance_status !== "attended" ||
+        booking.payment_status !== "released"
+      ) {
+        return json({ error: "Correction safeguards are not satisfied; nothing was sent" }, 409);
+      }
+
+      const { data: profile, error: profileError } = await sb
+        .from("profiles").select("email").eq("user_id", booking.user_id).maybeSingle();
+      if (profileError) throw profileError;
+      const staff = await loadStaff(sb);
+      const to = customerRecipient(profile?.email, booking.user_id, staff);
+      if (!to) return json({ error: "No customer email address; nothing was sent" }, 400);
+
+      const subject = "Korrektur zu deiner Kaution bei Sitdown Vienna";
+      const paragraphs = [
+        "Hallo Alexander,",
+        "unsere letzte E-Mail an dich war leider ein Fehler. Du warst bei deinem Termin am 22.12. da und hast bereits bezahlt. Es werden keine 5 € abgebucht, du musst nichts tun.",
+        "Entschuldige bitte die Verwirrung!",
+        "Dein Sitdown Vienna Team",
+      ];
+      const text = paragraphs.join("\n\n");
+      const html = `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#ffffff;"><div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:520px;margin:auto;background:#0f0f0f;color:#f5f0e8;padding:32px;border-radius:16px;">${paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.7;font-size:15px;color:#f5f0e8;">${p}</p>`).join("")}</div></body></html>`;
+
+      if (dryRun) return json({ action, dry_run: true, results: [{ booking_id: CORRECTION_BOOKING_ID, to, subject, text }] });
+
+      // The deterministic primary key is the one-send claim. A repeated call can never
+      // create a second correction attempt for this booking, even concurrently.
+      const { data: existing } = await sb.from("email_send_log")
+        .select("id, status").eq("id", CORRECTION_BOOKING_ID).maybeSingle();
+      if (existing) {
+        return json({ action, results: [{ booking_id: CORRECTION_BOOKING_ID, status: "skipped", reason: "correction already attempted", email_status: existing.status }] });
+      }
+      const { error: claimError } = await sb.from("email_send_log").insert({
+        id: CORRECTION_BOOKING_ID,
+        template_name: "deposit_catchup_correction",
+        recipient_email: to,
+        status: "pending",
+        metadata: { booking_id: CORRECTION_BOOKING_ID, correction: "attended_and_paid" },
+      });
+      if (claimError) {
+        if (claimError.code === "23505") {
+          return json({ action, results: [{ booking_id: CORRECTION_BOOKING_ID, status: "skipped", reason: "correction already attempted" }] });
+        }
+        throw claimError;
+      }
+
+      const sent = await sendGmail({ to, subject, html, text, replyTo: CATCHUP_REPLY_TO });
+      await sb.from("email_send_log").update({
+        status: sent.ok ? "sent" : "failed",
+        message_id: sent.messageId ?? null,
+        error_message: sent.ok ? null : (sent.error || `HTTP ${sent.status}`).slice(0, 500),
+      }).eq("id", CORRECTION_BOOKING_ID);
+
+      return json({
+        action,
+        results: [{
+          booking_id: CORRECTION_BOOKING_ID,
+          status: sent.ok ? "sent" : "failed",
+          to,
+          message_id: sent.messageId ?? null,
+          error: sent.error ?? null,
+        }],
+      }, sent.ok ? 200 : 502);
+    }
 
     if (action === "send_notices") {
       const staff = await loadStaff(sb);
