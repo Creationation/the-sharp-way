@@ -25,30 +25,13 @@ interface UpcomingBooking {
   profiles: { email: string | null; full_name: string | null } | null;
 }
 
+// Customers get one single reminder, 24h before the appointment
 const REMINDERS_DATA = [
-  {
-    key: "reminder_7d" as const,
-    icon: "🗓️",
-    label: { en: "1 week before", de: "1 Woche vorher" },
-    desc:  { en: "Friendly heads-up the week before", de: "Erinnerung eine Woche vor dem Termin" },
-  },
   {
     key: "reminder_24h" as const,
     icon: "📅",
     label: { en: "24h before", de: "24 Stunden vorher" },
     desc:  { en: "The day before the appointment", de: "Am Abend vor dem Termin" },
-  },
-  {
-    key: "reminder_5h" as const,
-    icon: "⏰",
-    label: { en: "5h before", de: "5 Stunden vorher" },
-    desc:  { en: "Morning of the appointment", de: "Am Morgen des Termins" },
-  },
-  {
-    key: "reminder_2h" as const,
-    icon: "🔔",
-    label: { en: "2h before", de: "2 Stunden vorher" },
-    desc:  { en: "Last-minute reminder", de: "Kurzfristige Erinnerung" },
   },
 ];
 
@@ -254,7 +237,7 @@ export default function NotificationsTab({ t }: Props) {
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    {(["24h", "5h", "2h"] as const).map(key => {
+                    {(["24h"] as const).map(key => {
                       const s = status[key];
                       return (
                         <span

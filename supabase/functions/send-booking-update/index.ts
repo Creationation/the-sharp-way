@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { sendGmail } from "../_shared/gmail-sender.ts";
+import { customerRecipient, loadStaff } from "../_shared/customer-recipient.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -173,8 +174,9 @@ serve(async (req) => {
       .eq("user_id", booking.user_id)
       .maybeSingle();
 
-    const email = profile?.email?.trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    // Customers only: never a barber, staff, admin or salon address
+    const email = customerRecipient(profile?.email, booking.user_id, await loadStaff(sb));
+    if (!email) {
       return new Response(JSON.stringify({ ok: true, skipped: "no_email" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,

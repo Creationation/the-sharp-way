@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendGmail } from "../_shared/gmail-sender.ts";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { customerRecipient, loadStaff } from "../_shared/customer-recipient.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -200,23 +201,25 @@ serve(async (req) => {
   let sent = 0;
   const results: string[] = [];
 
-  async function sendEmail(email: string, subject: string, html: string) {
-    const r = await sendGmail({ to: email, subject, html });
-    return r.ok;
+  if (!settings.reminder_24h) {
+    return new Response(JSON.stringify({ skipped: "24h reminder disabled" }), { headers: corsHeaders });
   }
 
+  const staff = await loadStaff(supabase);
+
   for (const booking of bookings as Booking[]) {
+    if (booking.reminder_sent_24h) continue;
     const profile = profilesById[booking.user_id];
-    const email = profile?.email;
+    // Customers only: never a barber, staff, admin or salon address
+    const email = customerRecipient(profile?.email, booking.user_id, staff);
     if (!email) continue;
 
     const name = profile?.full_name || email.split("@")[0];
 
     // Build appointment datetime (Vienna timezone offset = +1h or +2h — use simple UTC+1)
-    const [h, m] = booking.booking_time.split(":").map(Number);
     const appt = new Date(`${booking.booking_date}T${booking.booking_time}:00+01:00`);
-    const diffMs = appt.getTime() - now.getTime();
-    const diffHours = diffMs / (1000 * 60 * 60);
+    const diffHours = (appt.getTime() - now.getTime()) / (1000 * 60 * 60);
+    if (!(diffHours >= 23 && diffHours <= 25)) continue;
 
     const dateDE = new Date(booking.booking_date).toLocaleDateString("de-AT", {
       day: "numeric", month: "long", weekday: "long",
@@ -225,45 +228,26 @@ serve(async (req) => {
       day: "numeric", month: "long", weekday: "long",
     });
 
-    // 7d reminder
-    if (settings.reminder_7d && !booking.reminder_sent_7d && diffHours >= 156 && diffHours <= 180) {
-      const { subject, html } = buildReminderEmail(name, booking.service_name, booking.barber_name, dateDE, dateEN, booking.booking_time, "7d", profile.language);
-      const ok = await sendEmail(email, subject, html);
-      if (ok) {
-        await supabase.from("bookings").update({ reminder_sent_7d: true }).eq("id", booking.id);
-        sent++; results.push(`7d → ${email}`);
-      }
-    }
+    // One single reminder, 24h before. Mark it sent first: only the run that flips the
+    // flag sends, so the same booking can never get the reminder twice.
+    const { data: claimed, error: claimErr } = await supabase
+      .from("bookings")
+      .update({ reminder_sent_24h: true })
+      .eq("id", booking.id)
+      .eq("reminder_sent_24h", false)
+      .select("id");
+    if (claimErr || !claimed || claimed.length === 0) continue;
 
-    // 24h reminder
-    if (settings.reminder_24h && !booking.reminder_sent_24h && diffHours >= 23 && diffHours <= 25) {
-      const { subject, html } = buildReminderEmail(name, booking.service_name, booking.barber_name, dateDE, dateEN, booking.booking_time, "24h", profile.language);
-      const ok = await sendEmail(email, subject, html);
-      if (ok) {
-        await supabase.from("bookings").update({ reminder_sent_24h: true }).eq("id", booking.id);
-        sent++; results.push(`24h → ${email}`);
-      }
-    }
-
-    // 5h reminder
-    if (settings.reminder_5h && !booking.reminder_sent_5h && diffHours >= 4.5 && diffHours <= 5.5) {
-      const { subject, html } = buildReminderEmail(name, booking.service_name, booking.barber_name, dateDE, dateEN, booking.booking_time, "5h", profile.language);
-      const ok = await sendEmail(email, subject, html);
-      if (ok) {
-        await supabase.from("bookings").update({ reminder_sent_5h: true }).eq("id", booking.id);
-        sent++; results.push(`5h → ${email}`);
-      }
-    }
-
-    // 2h reminder
-    if (settings.reminder_2h && !booking.reminder_sent_2h && diffHours >= 1.5 && diffHours <= 2.5) {
-      const { subject, html } = buildReminderEmail(name, booking.service_name, booking.barber_name, dateDE, dateEN, booking.booking_time, "2h", profile.language);
-      const ok = await sendEmail(email, subject, html);
-      if (ok) {
-        await supabase.from("bookings").update({ reminder_sent_2h: true }).eq("id", booking.id);
-        sent++;
-        results.push(`2h → ${email}`);
-      }
+    const { subject, html } = buildReminderEmail(name, booking.service_name, booking.barber_name, dateDE, dateEN, booking.booking_time, "24h", profile.language);
+    const r = await sendGmail({ to: email, subject, html });
+    if (r.ok) {
+      sent++; results.push(`24h → booking ${booking.id}`);
+    } else if (r.status >= 400 && r.status < 500) {
+      // Clearly refused, nothing left the mailbox: allow a later run to try again
+      await supabase.from("bookings").update({ reminder_sent_24h: false }).eq("id", booking.id);
+      console.error(`[process-reminders] 24h reminder refused for booking ${booking.id}: ${r.status}`);
+    } else {
+      console.error(`[process-reminders] 24h reminder may not have been sent for booking ${booking.id}: ${r.status}`);
     }
   }
 

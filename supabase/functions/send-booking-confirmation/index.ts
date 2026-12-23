@@ -1,5 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendGmail } from "../_shared/gmail-sender.ts";
+import { customerRecipient, loadStaff } from "../_shared/customer-recipient.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -142,10 +144,20 @@ serve(async (req) => {
       ? `Buchungsbestätigung · ${payload.service} mit ${payload.barber}`
       : `Booking confirmed · ${payload.service} with ${payload.barber}`;
 
+    // Customers only: never a barber, staff, admin or salon address
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, SERVICE_ROLE);
+    const to = customerRecipient(payload.email, null, await loadStaff(sb));
+    if (!to) {
+      return new Response(JSON.stringify({ ok: true, skipped: "no_customer_email" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
+
     const html = buildEmail(payload, isDE);
 
     const result = await sendGmail({
-      to: payload.email,
+      to,
       subject,
       html,
     });
