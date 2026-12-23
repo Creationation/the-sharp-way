@@ -1057,17 +1057,17 @@ const BookingFlow = () => {
         >
           {saving
             ? (lang === "de" ? "Weiterleitung zu Stripe..." : "Redirecting to Stripe...")
-            : (lang === "de" ? "💳 Karte verifizieren & buchen" : "💳 Verify card & book")}
+            : (lang === "de" ? "Zahlungspflichtig buchen" : "Book with obligation to pay")}
         </button>
         <p className="text-center text-muted-foreground text-[10px] mt-1">
-          {lang === "de" ? "Sichere Zahlung über Stripe 🔒 · Kostenlose Stornierung bis 24h vorher" : "Secure payment via Stripe 🔒 · Free cancellation up to 24h before"}
+          {lang === "de" ? "5 € Kaution (automatisch 24h vorher oder sofort bei kurzfristiger Buchung) · Kostenlos stornierbar bis 24h vorher" : "€5 deposit (charged 24h before or immediately if booked <24h) · Free cancellation up to 24h before"}
         </p>
         <p className="text-center text-muted-foreground text-[10px] mt-1 leading-relaxed">
           {lang === "de" ? "Mit der Buchung akzeptierst du die " : "By booking you accept our "}
           <a href="/legal?tab=agb" className="text-copper underline underline-offset-2">
             {lang === "de" ? "AGB" : "Terms"}
           </a>
-          {lang === "de" ? " inkl. Stornobedingungen (5 € bei Absage unter 24 h) und die " : " incl. the cancellation policy (€5 for cancellations under 24h) and our "}
+          {lang === "de" ? " inkl. Stornobedingungen (5 € bei Absage unter 24 h oder Nichterscheinen) und die " : " incl. the cancellation policy (€5 for cancellations under 24h or no-shows) and our "}
           <a href="/legal?tab=datenschutz" className="text-copper underline underline-offset-2">
             {lang === "de" ? "Datenschutzerklärung" : "Privacy Policy"}
           </a>

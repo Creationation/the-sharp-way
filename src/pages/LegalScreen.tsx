@@ -383,16 +383,17 @@ const AGB = ({ lang }: { lang: "de" | "en" }) => {
 
         <H>3. Stornierung & Ausbleiben</H>
         <P>
+          Zur Terminsicherung wird bei Online-Buchung eine Kaution von{" "}
+          <strong className="text-copper">€ 5,00</strong> vereinbart. Diese wird 24 Stunden vor dem
+          Termin automatisch abgebucht (bei Buchung weniger als 24 Stunden vor dem Termin sofort).
           Stornierungen sind bis 24 Stunden vor dem Termin kostenlos möglich. Bei Stornierung
-          weniger als 24 Stunden vor dem Termin oder bei Nichterscheinen (No-Show) wird eine
-          Ausfallgebühr von <strong className="text-copper">€ 5,00</strong> über die bei der
-          Buchung hinterlegte Zahlungsmethode eingezogen.
+          weniger als 24 Stunden vor dem Termin oder bei Nichterscheinen wird die Kaution einbehalten.
         </P>
 
         <H>4. Preise & Zahlung</H>
         <P>
           Es gelten die in der App angezeigten Preise inkl. gesetzlicher Umsatzsteuer. Die Bezahlung
-          der Leistung erfolgt vor Ort. Die Zahlungsdaten für die Ausfallgebühr werden über den
+          der Leistung erfolgt vor Ort. Die Zahlungsdaten für die Kaution werden über den
           Zahlungsdienstleister Stripe sicher gespeichert (Setup Intent).
         </P>
 
@@ -439,15 +440,16 @@ const AGB = ({ lang }: { lang: "de" | "en" }) => {
       </P>
       <H>3. Cancellation & no-show</H>
       <P>
-        Cancellations are free of charge up to 24 hours before the appointment. For cancellations
-        less than 24 hours before the appointment or no-shows, a fee of{" "}
-        <strong className="text-copper">€ 5.00</strong> is charged via the payment method stored at
-        booking.
+        To secure the appointment, a deposit of <strong className="text-copper">€ 5.00</strong> is
+        agreed upon online booking. This is charged automatically 24 hours before the appointment
+        (or immediately if booked less than 24 hours before). Cancellations are free up to 24 hours
+        before the appointment. For cancellations less than 24 hours before the appointment or
+        no-shows, the deposit is retained.
       </P>
       <H>4. Prices & payment</H>
       <P>
         Prices shown in the app include statutory VAT. Service payment is made on site. Payment
-        details for the no-show fee are securely stored via Stripe (Setup Intent).
+        details for the deposit are securely stored via Stripe (Setup Intent).
       </P>
       <H>5. Loyalty programme</H>
       <P>

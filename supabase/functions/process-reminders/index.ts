@@ -64,13 +64,8 @@ function buildReminderEmail(
     },
   };
 
-  const stillFree = type === "7d" || type === "24h";
-  const policyDE = stillFree
-    ? "Kostenlose Stornierung bis 24 Std. vor dem Termin · danach werden 5 € Kaution einbehalten (nicht erstattbar)."
-    : "Stornierung jetzt nicht mehr kostenlos · die 5 € Kaution wird einbehalten und ist nicht erstattbar.";
-  const policyEN = stillFree
-    ? "Free cancellation up to 24h before · after that the €5 deposit is retained (non-refundable)."
-    : "Cancellation is no longer free · the €5 deposit is retained and non-refundable.";
+  const policyDE = "Die 5 € Kaution wird 24 Std. vor deinem Termin automatisch abgebucht (oder sofort bei Buchung weniger als 24 Std. vorher). Bei kurzfristiger Stornierung oder Nichterscheinen wird sie einbehalten.";
+  const policyEN = "The €5 deposit is charged automatically 24h before your appointment (or immediately if booked less than 24h before). In case of late cancellation or no-show, it is retained.";
 
   const L = isDE
     ? {

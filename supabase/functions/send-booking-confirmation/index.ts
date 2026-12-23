@@ -39,7 +39,7 @@ const buildEmail = (p: BookingPayload, isDE: boolean) => {
         date: "Datum",
         time: "Uhrzeit",
         total: "Gesamt",
-        policy: "Kostenlose Stornierung bis 24 Std. vor dem Termin. Danach werden 5 € Kaution einbehalten und sind nicht erstattbar.",
+        policy: "Die 5 € Kaution wird 24 Std. vor deinem Termin automatisch abgebucht (oder sofort bei Buchung weniger als 24 Std. vorher). Kostenlose Stornierung bis 24 Std. vor dem Termin · danach oder bei Nichterscheinen werden die 5 € einbehalten.",
         seeYou: "Bis bald · Sitdown Wien",
       }
     : {
@@ -50,7 +50,7 @@ const buildEmail = (p: BookingPayload, isDE: boolean) => {
         date: "Date",
         time: "Time",
         total: "Total",
-        policy: "Free cancellation up to 24h before your appointment. After that, the €5 deposit is retained and is non-refundable.",
+        policy: "The €5 deposit is charged automatically 24h before your appointment (or immediately if booked less than 24h before). Free cancellation up to 24h before · after that or for no-shows, the €5 deposit is retained.",
         seeYou: "See you soon · Sitdown Wien",
       };
 

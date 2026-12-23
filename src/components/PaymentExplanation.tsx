@@ -7,21 +7,21 @@ export default function PaymentExplanation() {
 
   const title = isDE ? "Warum benötigen wir Ihre Kartendaten?" : "Why do we need your card details?";
   const intro = isDE
-    ? "Ihre Karte wird bei der Buchung NICHT belastet. Wir verifizieren lediglich Ihre Zahlungsmethode, um Ihren Termin zu sichern."
-    : "Your card will NOT be charged at booking. We only verify your payment method to secure your appointment.";
+    ? "Wir verifizieren Ihre Karte, um Ihren Termin zu sichern. Die 5 € Kaution wird vor dem Termin abgebucht."
+    : "We verify your card to secure your appointment. The €5 deposit is charged before the appointment.";
   const howItWorks = isDE ? "So funktioniert es:" : "How it works:";
   const items = isDE
     ? [
-        "Bei der Buchung: Ihre Karte wird nur verifiziert, es wird nichts abgebucht",
-        "Am Tag Ihres Termins: Die Reservierungsgebühr von 5€ wird automatisch abgebucht",
+        "Mehr als 24 Std. vorher gebucht: Ihre Karte wird nur verifiziert · 5 € werden 24 Std. vor dem Termin automatisch abgebucht.",
+        "Weniger als 24 Std. vor dem Termin gebucht: Die 5 € Kaution wird sofort bei der Buchung abgebucht.",
         "Bei rechtzeitiger Stornierung (mehr als 24 Stunden vorher): Es wird nichts abgebucht",
-        "Bei Stornierung weniger als 24 Stunden vorher oder bei Nichterscheinen: Die 5€ Reservierungsgebühr wird einbehalten",
+        "Bei Stornierung weniger als 24 Stunden vorher oder bei Nichterscheinen: Die 5 € Kaution wird einbehalten.",
       ]
     : [
-        "At booking: Your card is only verified, nothing is charged",
-        "On appointment day: The €5 reservation fee is automatically charged",
-        "Free cancellation up to 24 hours before: Nothing is charged",
-        "Late cancellation or no-show: The €5 reservation fee is kept",
+        "Booked more than 24h in advance: Your card is only verified · €5 is charged automatically 24h before the appointment.",
+        "Booked less than 24h before: The €5 deposit is charged immediately at booking.",
+        "Cancelled more than 24 hours before: Nothing is charged.",
+        "Late cancellation or no-show: The €5 deposit is retained.",
       ];
   const secure = isDE
     ? "Ihre Daten sind sicher. Die Zahlung wird über Stripe verarbeitet, einen der weltweit führenden Zahlungsanbieter."
