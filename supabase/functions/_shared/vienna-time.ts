@@ -25,3 +25,10 @@ export function isDueForDeposit(
   const key = `${bookingDate} ${(bookingTime || "").slice(0, 5)}`;
   return key > window.from && key <= window.to;
 }
+
+/** Hours from now until the appointment, both read as Vienna wall-clock time. */
+export function hoursUntilAppointment(bookingDate: string, bookingTime: string, now: Date): number {
+  const naive = (key: string) => Date.parse(`${key.replace(" ", "T")}:00Z`);
+  const appt = naive(`${bookingDate} ${(bookingTime || "10:00").slice(0, 5)}`);
+  return (appt - naive(viennaKey(now))) / 3600000;
+}

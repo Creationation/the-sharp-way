@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { sendGmail } from "../_shared/gmail-sender.ts";
+import { hoursUntilAppointment } from "../_shared/vienna-time.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -44,6 +45,23 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+    // Same card check = same booking: a repeated call (page reload, double tap)
+    // must never save or charge the appointment a second time.
+    const alreadySaved = async () => {
+      const { data } = await sb.from("bookings")
+        .select("id, payment_status")
+        .eq("setup_intent_id", setupIntent.id)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      return data?.[0] ?? null;
+    };
+    const duplicateResponse = (b: { id: string; payment_status: string }) =>
+      new Response(JSON.stringify({ verified: true, payment_status: b.payment_status, booking_id: b.id }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    const existing = await alreadySaved();
+    if (existing) return duplicateResponse(existing);
+
     // Save booking
     const { data: booking, error: insertErr } = await sb.from("bookings").insert({
       user_id: meta.user_id,
@@ -62,6 +80,9 @@ serve(async (req) => {
     }).select().single();
 
     if (insertErr) {
+      // Two calls at the same moment: the second one finds the saved booking.
+      const saved = await alreadySaved();
+      if (saved) return duplicateResponse(saved);
       console.error("[verify-setup] Insert error:", insertErr);
       if (String(insertErr.message || "").includes("SLOT_TAKEN")) {
         throw new Error("This time is no longer available. Please choose another time.");
@@ -73,29 +94,56 @@ serve(async (req) => {
     // (the daily cron only catches bookings made before its run; same-day or <24h
     // bookings would otherwise never be charged).
     try {
-      const apptDate = new Date(`${meta.booking_date}T${meta.booking_time || "10:00"}:00`);
-      const hoursUntil = (apptDate.getTime() - Date.now()) / (1000 * 60 * 60);
-      if (hoursUntil < 24 && booking) {
-        const paymentIntent = await stripe.paymentIntents.create({
-          amount: 500,
-          currency: "eur",
-          customer: customerId,
-          payment_method: paymentMethodId,
-          off_session: true,
-          confirm: true,
-          metadata: {
-            booking_id: (booking as any).id,
-            charge_type: "immediate_deposit_under_24h",
-          },
-        });
-        if (paymentIntent.status === "succeeded") {
-          await sb.from("bookings")
-            .update({ payment_status: "charged" })
-            .eq("id", (booking as any).id);
+      const bookingId = (booking as any)?.id as string | undefined;
+      const hoursUntil = hoursUntilAppointment(meta.booking_date, meta.booking_time || "10:00", new Date());
+      if (hoursUntil < 24 && bookingId) {
+        // Claim first: only one place (here, the hourly job or a cancellation)
+        // can take a booking out of "verified", so it is charged once at most.
+        const { data: claimed } = await sb.from("bookings")
+          .update({ payment_status: "processing", payment_attempted_at: new Date().toISOString() })
+          .eq("id", bookingId)
+          .eq("payment_status", "verified")
+          .select("id");
+        if (claimed && claimed.length > 0) {
+          try {
+            const paymentIntent = await stripe.paymentIntents.create(
+              {
+                amount: 500,
+                currency: "eur",
+                customer: customerId,
+                payment_method: paymentMethodId,
+                off_session: true,
+                confirm: true,
+                metadata: {
+                  booking_id: bookingId,
+                  charge_type: "immediate_deposit_under_24h",
+                },
+              },
+              { idempotencyKey: `deposit-immediate-${bookingId}` },
+            );
+            if (paymentIntent.status === "succeeded") {
+              await sb.from("bookings")
+                .update({ payment_status: "charged", payment_error: null, stripe_payment_intent_id: paymentIntent.id })
+                .eq("id", bookingId);
+            } else {
+              await sb.from("bookings")
+                .update({ payment_status: "failed", payment_error: `Stripe status: ${paymentIntent.status}`, stripe_payment_intent_id: paymentIntent.id })
+                .eq("id", bookingId);
+            }
+          } catch (chargeErr: any) {
+            console.error("[verify-setup] Immediate deposit charge failed:", chargeErr?.message);
+            await sb.from("bookings")
+              .update({
+                payment_status: "failed",
+                payment_error: String(chargeErr?.message || "Unknown error").slice(0, 500),
+                stripe_payment_intent_id: chargeErr?.payment_intent?.id ?? null,
+              })
+              .eq("id", bookingId);
+          }
         }
       }
     } catch (chargeErr: any) {
-      console.error("[verify-setup] Immediate deposit charge failed:", chargeErr);
+      console.error("[verify-setup] Immediate deposit step failed:", chargeErr);
     }
 
     // Increment promo code usage if applicable

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { hoursUntilAppointment } from "../_shared/vienna-time.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,34 +66,60 @@ serve(async (req) => {
     });
 
     const now = new Date();
-    const apptDate = new Date(`${booking.booking_date}T${booking.booking_time || "10:00"}:00`);
-    const hoursUntil = (apptDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+    const hoursUntil = hoursUntilAppointment(booking.booking_date, booking.booking_time || "10:00", now);
 
     let charged = false;
     let alreadyCharged = false;
+    let failedStatus: string | null = null;
 
-    if (hoursUntil < 24) {
-      // Less than 24h: 5€ deposit is non-refundable.
-      // If already charged at booking time (same-day booking), keep it. Otherwise charge now.
-      if (booking.payment_status === "charged") {
-        alreadyCharged = true;
-      } else if (booking.stripe_customer_id && booking.stripe_payment_method_id && booking.payment_status === "verified") {
-        try {
-          const paymentIntent = await stripe.paymentIntents.create({
-            amount: DEPOSIT_AMOUNT_CENTS,
-            currency: "eur",
-            customer: booking.stripe_customer_id,
-            payment_method: booking.stripe_payment_method_id,
-            off_session: true,
-            confirm: true,
-            metadata: {
-              booking_id: booking.id,
-              charge_type: "late_cancellation_non_refundable",
-            },
-          });
-          charged = paymentIntent.status === "succeeded";
-        } catch (chargeErr: any) {
-          console.error("[cancel] Late cancellation charge failed:", chargeErr);
+    if (booking.payment_status === "charged") {
+      // Deposit already taken (at booking or by the hourly job): never charge again.
+      alreadyCharged = true;
+    } else if (hoursUntil < 24) {
+      // Less than 24h: 5€ deposit is non-refundable. Charge now, once.
+      if (booking.stripe_customer_id && booking.stripe_payment_method_id && booking.payment_status === "verified") {
+        // Claim first: only one place can take a booking out of "verified".
+        const { data: claimed } = await sb.from("bookings")
+          .update({ payment_status: "processing", payment_attempted_at: now.toISOString() })
+          .eq("id", booking.id)
+          .eq("payment_status", "verified")
+          .select("id");
+        if (!claimed || claimed.length === 0) {
+          // The hourly job took it at the same moment: read what it did.
+          const { data: fresh } = await sb.from("bookings").select("payment_status").eq("id", booking.id).single();
+          if (fresh?.payment_status === "charged") alreadyCharged = true;
+          else failedStatus = fresh?.payment_status ?? booking.payment_status;
+        } else {
+          let paymentError: string | null = null;
+          let intentId: string | null = null;
+          try {
+            const paymentIntent = await stripe.paymentIntents.create(
+              {
+                amount: DEPOSIT_AMOUNT_CENTS,
+                currency: "eur",
+                customer: booking.stripe_customer_id,
+                payment_method: booking.stripe_payment_method_id,
+                off_session: true,
+                confirm: true,
+                metadata: {
+                  booking_id: booking.id,
+                  charge_type: "late_cancellation_non_refundable",
+                },
+              },
+              { idempotencyKey: `deposit-cancel-${booking.id}` },
+            );
+            intentId = paymentIntent.id;
+            charged = paymentIntent.status === "succeeded";
+            if (!charged) paymentError = `Stripe status: ${paymentIntent.status}`;
+          } catch (chargeErr: any) {
+            console.error("[cancel] Late cancellation charge failed:", chargeErr?.message);
+            paymentError = String(chargeErr?.message || "Unknown error").slice(0, 500);
+            intentId = chargeErr?.payment_intent?.id ?? null;
+          }
+          if (!charged) failedStatus = "failed";
+          await sb.from("bookings")
+            .update({ payment_error: paymentError, stripe_payment_intent_id: intentId })
+            .eq("id", booking.id);
         }
       }
     } else {
@@ -106,7 +133,7 @@ serve(async (req) => {
       }
     }
 
-    const newPaymentStatus = (charged || alreadyCharged) ? "charged" : hoursUntil >= 24 ? "released" : booking.payment_status;
+    const newPaymentStatus = (charged || alreadyCharged) ? "charged" : hoursUntil >= 24 ? "released" : (failedStatus ?? booking.payment_status);
     const depositRetained = charged || alreadyCharged;
 
     await sb.from("bookings")

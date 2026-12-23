@@ -57,6 +57,13 @@
       "when": 1797996342344,
       "tag": "0007_booking_payment_error_log",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797997053764,
+      "tag": "0008_one_booking_per_card_check",
+      "breakpoints": true
     }
   ]
 }
