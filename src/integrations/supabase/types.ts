@@ -290,6 +290,8 @@ export type Database = {
           created_at: string
           id: string
           notes: string | null
+          payment_attempted_at: string | null
+          payment_error: string | null
           payment_status: string | null
           recurrence_rrule: string | null
           recurrence_rule: Json | null
@@ -304,6 +306,7 @@ export type Database = {
           setup_intent_id: string | null
           status: string
           stripe_customer_id: string | null
+          stripe_payment_intent_id: string | null
           stripe_payment_method_id: string | null
           updated_at: string
           user_id: string
@@ -317,6 +320,8 @@ export type Database = {
           created_at?: string
           id?: string
           notes?: string | null
+          payment_attempted_at?: string | null
+          payment_error?: string | null
           payment_status?: string | null
           recurrence_rrule?: string | null
           recurrence_rule?: Json | null
@@ -331,6 +336,7 @@ export type Database = {
           setup_intent_id?: string | null
           status?: string
           stripe_customer_id?: string | null
+          stripe_payment_intent_id?: string | null
           stripe_payment_method_id?: string | null
           updated_at?: string
           user_id: string
@@ -343,6 +349,8 @@ export type Database = {
           created_at?: string
           id?: string
           notes?: string | null
+          payment_attempted_at?: string | null
+          payment_error?: string | null
           payment_status?: string | null
           recurrence_rrule?: string | null
           recurrence_rule?: Json | null
@@ -357,6 +365,7 @@ export type Database = {
           setup_intent_id?: string | null
           status?: string
           stripe_customer_id?: string | null
+          stripe_payment_intent_id?: string | null
           stripe_payment_method_id?: string | null
           updated_at?: string
           user_id?: string

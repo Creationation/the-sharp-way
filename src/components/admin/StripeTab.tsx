@@ -19,6 +19,12 @@ interface Data {
   charges: Charge[]; payouts: Payout[]; refunds_total: number;
 }
 
+interface FailedDeposit {
+  id: string; user_id: string | null; booking_date: string; booking_time: string;
+  barber_name: string; service_name: string; notes: string | null; payment_status: string;
+  payment_error: string | null; payment_attempted_at: string | null; client?: string;
+}
+
 const eur = (c: number) => new Intl.NumberFormat("de-AT", { style: "currency", currency: "EUR" }).format(c / 100);
 
 const StripeTab = () => {
@@ -27,9 +33,28 @@ const StripeTab = () => {
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [failedDeposits, setFailedDeposits] = useState<FailedDeposit[]>([]);
+
+  const loadFailedDeposits = async () => {
+    const { data: rows } = await (supabase.from("bookings") as any)
+      .select("id, user_id, booking_date, booking_time, barber_name, service_name, notes, payment_status, payment_error, payment_attempted_at")
+      .in("payment_status", ["failed", "processing"])
+      .order("booking_date", { ascending: false })
+      .order("id")
+      .limit(50);
+    const list = (rows || []) as FailedDeposit[];
+    const ids = Array.from(new Set(list.map(r => r.user_id).filter(Boolean))) as string[];
+    if (ids.length) {
+      const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, email").in("user_id", ids);
+      const byId = new Map((profiles || []).map(p => [p.user_id, p.full_name || p.email || ""]));
+      list.forEach(r => { r.client = (r.user_id && byId.get(r.user_id)) || undefined; });
+    }
+    setFailedDeposits(list);
+  };
 
   const load = async () => {
     setLoading(true); setError(null);
+    loadFailedDeposits();
     const { data, error } = await supabase.functions.invoke("stripe-dashboard");
     if (error || data?.error) setError(de ? "Stripe-Daten konnten nicht geladen werden" : "Could not load Stripe data");
     else setData(data as Data);
@@ -91,6 +116,35 @@ const StripeTab = () => {
         </div>
       )}
       {loading && !data && <div className="text-muted-foreground text-sm">...</div>}
+
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground uppercase tracking-wide">
+          {de ? "Fehlgeschlagene Abbuchungen (5 € Kaution)" : "Failed charges (5 € deposit)"}
+        </p>
+        {failedDeposits.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-3 text-sm text-muted-foreground">
+            {de ? "Keine fehlgeschlagenen Abbuchungen" : "No failed charges"}
+          </div>
+        ) : failedDeposits.map(f => (
+          <div key={f.id} className="bg-destructive/10 border border-destructive/30 rounded-2xl p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-medium truncate">{f.client || f.notes || f.service_name}</div>
+              <span className="text-[10px] px-2 py-0.5 rounded-full text-destructive bg-destructive/15 shrink-0">
+                {f.payment_status === "processing"
+                  ? (de ? "Nicht abgeschlossen" : "Not completed")
+                  : (de ? "Fehlgeschlagen" : "Failed")}
+              </span>
+            </div>
+            <div className="text-xs text-muted-foreground truncate">
+              {format(new Date(`${f.booking_date}T00:00:00`), "dd.MM.yyyy")} · {f.booking_time} · {f.barber_name} · {f.service_name}
+            </div>
+            <div className="text-xs text-destructive mt-1 break-words">
+              {f.payment_error || (de ? "Kein Grund gespeichert" : "No reason recorded")}
+              {f.payment_attempted_at && ` · ${format(new Date(f.payment_attempted_at), "dd.MM.yyyy HH:mm")}`}
+            </div>
+          </div>
+        ))}
+      </div>
 
       {data && stats && (
         <>
