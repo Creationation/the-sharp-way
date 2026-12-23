@@ -372,6 +372,61 @@ export type Database = {
         }
         Relationships: []
       }
+      deposit_catchup: {
+        Row: {
+          booking_id: string
+          charge_after: string
+          charge_attempted_at: string | null
+          charge_reason: string | null
+          charge_status: string
+          created_at: string
+          excluded: boolean
+          first_name: string
+          notice_error: string | null
+          notice_message_id: string | null
+          notice_recipient: string | null
+          notice_sent_at: string | null
+          notice_status: string
+          stripe_payment_intent_id: string | null
+          template: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          charge_after: string
+          charge_attempted_at?: string | null
+          charge_reason?: string | null
+          charge_status?: string
+          created_at?: string
+          excluded?: boolean
+          first_name: string
+          notice_error?: string | null
+          notice_message_id?: string | null
+          notice_recipient?: string | null
+          notice_sent_at?: string | null
+          notice_status?: string
+          stripe_payment_intent_id?: string | null
+          template: string
+        }
+        Update: {
+          booking_id?: string
+          charge_after?: string
+          charge_attempted_at?: string | null
+          charge_reason?: string | null
+          charge_status?: string
+          created_at?: string
+          excluded?: boolean
+          first_name?: string
+          notice_error?: string | null
+          notice_message_id?: string | null
+          notice_recipient?: string | null
+          notice_sent_at?: string | null
+          notice_status?: string
+          stripe_payment_intent_id?: string | null
+          template?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
